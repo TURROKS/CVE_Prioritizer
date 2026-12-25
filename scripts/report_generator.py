@@ -20,7 +20,7 @@ def generate_report(data, output_path="report.html", format="html"):
 
     # Output as HTML
     if format == "html":
-        with open(output_path, "w") as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             f.write(rendered_html)
         print(f"✅ HTML report saved to: {output_path}")
 
