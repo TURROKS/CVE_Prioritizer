@@ -338,3 +338,72 @@ def test_kev_catalog_downloaded_once_per_run(monkeypatch):
         thread.join()
 
     assert len(kev_hits) == 1
+
+
+# ---------------------------------------------------------------------------
+# CVSS source selection
+# ---------------------------------------------------------------------------
+
+def _metric(source, score, severity, vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H"):
+    return {
+        "source": source,
+        "type": "Secondary",
+        "cvssData": {"baseScore": score, "baseSeverity": severity, "vectorString": vector},
+    }
+
+
+# CVE-2020-1472 (Zerologon) as NVD lists it: the vendor first, both entries "Secondary".
+_VENDOR_FIRST = [
+    _metric("secure@microsoft.com", 5.5, "MEDIUM"),
+    _metric("nvd@nist.gov", 10.0, "CRITICAL"),
+]
+
+
+def _check_with_metrics(monkeypatch, check, metrics, cvss_version=3):
+    """Run nist_check or vulncheck_check on one CVE that carries these metrics."""
+    cve = {"id": "CVE-2020-1472", "metrics": metrics}
+    if check is nist_check:
+        _stub_requests_get(monkeypatch, {"totalResults": 1, "vulnerabilities": [{"cve": cve}]})
+        return nist_check("CVE-2020-1472", None, cvss_version)
+    _stub_requests_get(monkeypatch, {"_meta": {"total_documents": 1}, "data": [cve]})
+    return vulncheck_check("CVE-2020-1472", "test-key", False, cvss_version)
+
+
+@pytest.mark.parametrize("check", [nist_check, vulncheck_check])
+@pytest.mark.parametrize("entries", [_VENDOR_FIRST, _VENDOR_FIRST[::-1]])
+def test_nvd_score_wins_in_any_order(monkeypatch, check, entries):
+    result = _check_with_metrics(monkeypatch, check, {"cvssMetricV31": entries})
+
+    assert result.get("cvss_baseScore") == 10.0
+    assert result.get("cvss_severity") == "CRITICAL"
+
+
+@pytest.mark.parametrize("check", [nist_check, vulncheck_check])
+def test_first_score_is_kept_without_an_nvd_one(monkeypatch, check):
+    entries = [_metric("first@example.org", 7.5, "HIGH"), _metric("second@example.org", 9.8, "CRITICAL")]
+
+    result = _check_with_metrics(monkeypatch, check, {"cvssMetricV31": entries})
+
+    assert result.get("cvss_baseScore") == 7.5
+
+
+@pytest.mark.parametrize("check", [nist_check, vulncheck_check])
+def test_newer_cvss_version_still_comes_before_the_source(monkeypatch, check):
+    metrics = {
+        "cvssMetricV31": [_metric("vendor@example.org", 7.5, "HIGH")],
+        "cvssMetricV30": [_metric("nvd@nist.gov", 9.8, "CRITICAL")],
+    }
+
+    result = _check_with_metrics(monkeypatch, check, metrics)
+
+    assert result.get("cvss_version") == "CVSS V31"
+    assert result.get("cvss_baseScore") == 7.5
+
+
+@pytest.mark.parametrize("check", [nist_check, vulncheck_check])
+def test_empty_metric_list_falls_through_to_the_next_version(monkeypatch, check):
+    metrics = {"cvssMetricV31": [], "cvssMetricV30": [_metric("nvd@nist.gov", 9.8, "CRITICAL")]}
+
+    result = _check_with_metrics(monkeypatch, check, metrics)
+
+    assert result.get("cvss_version") == "CVSS V30"
