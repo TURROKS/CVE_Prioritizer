@@ -29,6 +29,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# "source" of the CVSS metrics that come from NVD itself rather than from a vendor or another CNA
+NVD_SOURCE = "nvd@nist.gov"
+
 # CISA KEV catalog, downloaded at most once per run and shared by every worker thread
 _kev_catalog = None
 _kev_catalog_lock = threading.Lock()
@@ -135,6 +138,17 @@ def epss_check(cve_id):
     return {"epss": None, "percentile": None}
 
 
+def _nvd_first(metrics):
+    """
+    Return the CVSS metrics of one version with NVD's own entry first, the rest in their order.
+
+    A CVE often carries several scores of the same CVSS version, one per source, and their order
+    does not say which one is NVD's. "type" does not settle it either: both v3.1 entries of
+    CVE-2020-1472 are "Secondary".
+    """
+    return sorted(metrics, key=lambda metric: metric.get("source") != NVD_SOURCE)
+
+
 # Check NIST NVD for the CVE
 def nist_check(cve_id, api_key, cvss_version):
     """
@@ -170,7 +184,7 @@ def nist_check(cve_id, api_key, cvss_version):
 
                 for version in versions:
                     if version in metrics:
-                        for metric in metrics[version]:
+                        for metric in _nvd_first(metrics[version]):
                             if cvss_version == 4:
                                 if "/E:A/" in metric.get("cvssData", {}).get("vectorString", ""):
                                     exploit_maturity_attacked = True
@@ -294,7 +308,7 @@ def vulncheck_check(cve_id, api_key, kev_check, cvss_version):
 
                 for version in versions:
                     if version in metrics:
-                        for metric in metrics[version]:
+                        for metric in _nvd_first(metrics[version]):
                             if cvss_version == 4:
                                 if "/E:A/" in metric.get("cvssData", {}).get("vectorString", ""):
                                     exploit_maturity_attacked = True
