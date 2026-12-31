@@ -8,7 +8,7 @@ from jinja2 import Environment, FileSystemLoader
 from cve_prioritizer.cve_prioritizer import main
 from scripts import helpers
 from scripts.constants import CISA_KEV_URL
-from scripts.ssvc import ssvc_decision, ssvc_from_cvelist, ssvc_from_nvd
+from scripts.ssvc import ssvc_decision, ssvc_from_cvelist, ssvc_from_nvd, ssvc_text
 
 # exploitation, automatable, technical impact, and the decision for a low, medium and high mission impact
 SSVC_TABLE = [
@@ -31,13 +31,16 @@ NVD_OPTIONS = [{"exploitation": "active"}, {"automatable": "yes"}, {"technicalIm
 CVELIST_OPTIONS = [{"Exploitation": "active"}, {"Automatable": "yes"}, {"Technical Impact": "total"}]
 
 
+CISA = "CISA Coordinator"
+
+
 def _nvd(*ratings):
-    return {"metrics": {"ssvcV203": [{"ssvcData": rating} for rating in ratings]}}
+    return {"metrics": {"ssvcV203": [{"ssvcData": dict({"role": CISA}, **rating)} for rating in ratings]}}
 
 
 def _cvelist(*ratings):
     return {"containers": {"adp": [{"metrics": [{"other": {"type": "kev", "content": {}}}] + [
-        {"other": {"type": "ssvc", "content": rating}} for rating in ratings]}]}}
+        {"other": {"type": "ssvc", "content": dict({"role": CISA}, **rating)}} for rating in ratings]}]}}
 
 
 @pytest.mark.parametrize("exploitation,automatable,technical_impact,low,medium,high", SSVC_TABLE)
@@ -46,8 +49,9 @@ def test_ssvc_decision(exploitation, automatable, technical_impact, low, medium,
     assert [ssvc_decision(rating, mission) for mission in ("low", "medium", "high")] == [low, medium, high]
 
 
-def test_ssvc_decision_without_rating():
+def test_ssvc_without_rating():
     assert ssvc_decision(None, "high") is None
+    assert ssvc_text({}) == "N/A"
 
 
 def test_ssvc_is_read_from_nvd_and_cvelist():
@@ -62,6 +66,14 @@ def test_newest_ssvc_rating_wins():
     new = {"timestamp": "2025-06-01T00:00:00Z", "options": NVD_OPTIONS}
     assert ssvc_from_nvd(_nvd(old, new)) == RATING
     assert ssvc_from_nvd(_nvd(new, old)) == RATING
+
+
+def test_ratings_of_others_are_not_called_cisas():
+    supplier = {"timestamp": "2026-06-01T00:00:00Z", "role": "Supplier",
+                "options": [{"exploitation": "none"}, {"automatable": "no"}, {"technicalImpact": "partial"}]}
+    cisa = {"timestamp": "2026-01-01T00:00:00Z", "options": NVD_OPTIONS}
+    assert ssvc_from_nvd(_nvd(cisa, supplier)) == RATING
+    assert ssvc_from_nvd(_nvd(supplier)) is None
 
 
 @pytest.mark.parametrize("options", [
@@ -126,6 +138,12 @@ def test_cli_with_ssvc(monkeypatch, tmp_path):
     assert report["metadata"]["ssvc_mission_impact"] == "high"
 
 
+def test_cli_with_ssvc_alone_means_medium(monkeypatch, tmp_path):
+    output, _, report = _run_cli(monkeypatch, tmp_path, "--ssvc", "-v")
+    assert report["metadata"]["ssvc_mission_impact"] == "medium"
+    assert "Act (active/yes/total)" in output
+
+
 def test_cli_with_ssvc_but_no_rating(monkeypatch, tmp_path):
     output, rows, report = _run_cli(monkeypatch, tmp_path, "--ssvc", "high", rated=False)
     assert output.splitlines()[-1].split() == ["CVE-2024-0001", "Priority", "1", "N/A"]
@@ -157,5 +175,5 @@ def test_report_shows_ssvc_only_when_used():
     cves = [{"cve_id": "CVE-2024-0001", "priority": "P1", "epss_percentile": 0.97, "ssvc": dict(RATING, decision="Act")},
             {"cve_id": "CVE-2010-0001", "priority": "P4", "epss_percentile": None, "ssvc": None}]
     html = template.render(metadata={"ssvc_mission_impact": "high"}, cves=cves)
-    assert "<th>SSVC</th>" in html and "<td>Act</td>" in html and "<td>N/A</td>" in html
+    assert "<th>SSVC</th>" in html and "<td>Act (active/yes/total)</td>" in html and "<td>N/A</td>" in html
     assert "SSVC" not in template.render(metadata={}, cves=cves)

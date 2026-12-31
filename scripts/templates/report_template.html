@@ -147,7 +147,7 @@
                 </td>
                 <td>{{ cve.kev_source }}</td>
                 {%- if metadata.ssvc_mission_impact %}
-                <td>{{ cve.ssvc.decision if cve.ssvc else 'N/A' }}</td>
+                <td>{{ cve.ssvc.decision ~ ' (' ~ cve.ssvc.exploitation ~ '/' ~ cve.ssvc.automatable ~ '/' ~ cve.ssvc.technical_impact ~ ')' if cve.ssvc else 'N/A' }}</td>
                 {%- endif %}
                 <td>{{ cve.vendor or '' }}</td>
                 <td>{{ cve.product or '' }}</td>

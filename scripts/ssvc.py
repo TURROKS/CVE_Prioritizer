@@ -27,10 +27,12 @@ MISSION_LEVELS = ("low", "medium", "high")
 
 
 def _newest_rating(ratings):
-    """Return the newest complete rating, or None. Values are never guessed."""
+    """Return CISA's newest complete rating, or None. Values are never guessed."""
     newest = None
     for rating in ratings:
         try:
+            if rating["role"] != "CISA Coordinator":  # suppliers and CNAs publish ratings too
+                continue
             # "Technical Impact" (CVE List) and "technicalImpact" (NVD) are the same
             values = {name.replace(" ", "").lower(): value.lower()
                       for option in rating["options"] for name, value in option.items()}
@@ -62,6 +64,13 @@ def ssvc_from_cvelist(record):
                                if metric.get("other", {}).get("type") == "ssvc"])
     except (AttributeError, KeyError, TypeError):
         return None
+
+
+def ssvc_text(ssvc):
+    """The decision and what CISA rated, like "Act (active/yes/total)", or N/A"""
+    if not ssvc:
+        return "N/A"
+    return f"{ssvc['decision']} ({ssvc['exploitation']}/{ssvc['automatable']}/{ssvc['technical_impact']})"
 
 
 def ssvc_decision(rating, mission):

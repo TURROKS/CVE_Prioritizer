@@ -22,7 +22,7 @@ VERBOSE_HEADER = (f"{'CVE-ID':<18}{'PRIORITY':<13}{'EPSS':<9}{'PERCENTILE':<12}{
 # Headers with the --ssvc option
 SIMPLE_HEADER_SSVC = f"{'CVE-ID':<18}{'Priority':<13}SSVC"+"\n"+("-"*39)
 VERBOSE_HEADER_SSVC = (f"{'CVE-ID':<18}{'PRIORITY':<13}{'EPSS':<9}{'PERCENTILE':<12}{'CVSS':<6}{'VERSION':<10}{'SEVERITY':<10}{'KEV':<7}"
-                       f"{'RANSOMWARE':<12}{'EXPLOITED':<11}{'VENDOR':<18}{'PRODUCT':<23}{'SSVC':<8}VECTOR")+"\n"+("-"*190)
+                       f"{'RANSOMWARE':<12}{'EXPLOITED':<11}{'VENDOR':<18}{'PRODUCT':<23}{'SSVC':<29}VECTOR")+"\n"+("-"*211)
 LOGO = r"""
 ░█▀▀░█░█░█▀▀                                
 ░█░░░▀▄▀░█▀▀                                

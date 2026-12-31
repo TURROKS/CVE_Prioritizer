@@ -48,8 +48,8 @@ Throttle_msg = ''
 @click.option('--openvas', is_flag=True, help='Parse OpenVAS file')
 @click.option('--report', type=click.Choice(['html', 'pdf']), help='Generate a report in HTML or PDF format')
 @click.option('--cvss-version', type=int, default=3, help='Preferred CVSS version (3 or 4)')
-@click.option('--ssvc', type=click.Choice(['low', 'medium', 'high']),
-              help="Show CISA's SSVC decision, for this mission and well-being impact")
+@click.option('--ssvc', type=click.Choice(['low', 'medium', 'high']), is_flag=False, flag_value='medium',
+              help="Show CISA's SSVC decision, for this mission and well-being impact (medium if you give none)")
 def main(api, cve, epss, file, cvss, output, threads, verbose, list, no_color, set_api, vulncheck, vulncheck_kev,
          json_file, nessus, openvas, report, cvss_version, cvelistv5, cvelist_path, ssvc):
 

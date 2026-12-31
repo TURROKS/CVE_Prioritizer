@@ -142,13 +142,14 @@ To use CVE_Prioritizer effectively, follow these steps:
    - Define custom thresholds with `--cvss` and/or `--epss` to align the results with your organization's
    risk appetite.
    - Define the number of concurrent threads with `-t` or `--threads` (default: 100).
-   - Show CISA's [SSVC decision](#ssvc-decisions) with `--ssvc low`, `--ssvc medium` or `--ssvc high`.
+   - Show CISA's [SSVC decision](#ssvc-decisions) with `--ssvc`.
 
 ### SSVC Decisions
 
 [SSVC](https://www.cisa.gov/stakeholder-specific-vulnerability-categorization-ssvc) is CISA's way to decide how fast to
 act. CISA rates most new CVEs on exploitation, automation and technical impact. You add the mission and well-being impact:
 how much it would hurt your organization or the public if the affected systems failed (`low`, `medium` or `high`).
+With `--ssvc` alone it is `medium`.
 
 ```
 python3 cve_prioritizer.py -c CVE-2024-3400 --ssvc high
@@ -160,6 +161,9 @@ python3 cve_prioritizer.py -c CVE-2024-3400 --ssvc high
 | Attend       | Fix sooner than your normal schedule                |
 | Track*       | Fix on your normal schedule, but watch for changes  |
 | Track        | Fix on your normal schedule                         |
+
+The verbose output and the HTML report add what CISA rated, for example `Act (active/yes/total)`: exploitation
+(none, poc or active), automatable (no or yes) and technical impact (partial or total).
 
 The priority stays the same. CVEs that CISA has not rated, which is common before 2024, show `N/A`.
 

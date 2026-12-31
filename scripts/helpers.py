@@ -16,7 +16,7 @@ import click
 from dotenv import load_dotenv
 from termcolor import colored
 from scripts.constants import EPSS_URL, NIST_BASE_URL, VULNCHECK_BASE_URL, VULNCHECK_KEV_BASE_URL, CISA_KEV_URL, CVELIST_RAW_BASE
-from scripts.ssvc import ssvc_decision, ssvc_from_cvelist, ssvc_from_nvd
+from scripts.ssvc import ssvc_decision, ssvc_from_cvelist, ssvc_from_nvd, ssvc_text
 import xml.etree.ElementTree as ET
 
 load_dotenv()
@@ -596,10 +596,10 @@ def print_and_write(working_file, cve_id, priority, epss, epss_percentile, cvss_
     percentile_display = percentile_str[:12]  # Limit to 12 chars to match column width
 
     # Extra columns for --ssvc, nothing without it
-    ssvc_text = ""
+    ssvc_column = ""
     ssvc_csv = ""
     if ssvc is not None:
-        ssvc_text = f"{ssvc.get('decision', 'N/A'):<8}"
+        ssvc_column = f"{ssvc_text(ssvc):<29}" if verbose else ssvc.get("decision", "N/A")
         ssvc_csv = "," + ",".join(ssvc.get(key, "") for key in ("decision", "exploitation", "automatable", "technical_impact"))
 
     if verbose:
@@ -607,16 +607,16 @@ def print_and_write(working_file, cve_id, priority, epss, epss_percentile, cvss_
             click.echo(
                 f"{cve_id:<18}{color_priority:<22}{epss:<9}{percentile_display:<12}{cvss_base_score:<6}{cvss_version:<10}{cvss_severity:<10}"
                 f"{kev:<7}{ransomware:<12}{exploited:<11}{truncate_string(vendor, 15):<18}"
-                f"{truncate_string(product, 20):<23}{ssvc_text}{vector}")
+                f"{truncate_string(product, 20):<23}{ssvc_column}{vector}")
         else:
             click.echo(f"{cve_id:<18}{priority:<13}{epss:<9}{percentile_display:<12}{cvss_base_score:<6}{cvss_version:<10}{cvss_severity:<10}"
                        f"{kev:<7}{ransomware:<12}{exploited:<11}{truncate_string(vendor, 15):<18}"
-                       f"{truncate_string(product, 20):<23}{ssvc_text}{vector}")
+                       f"{truncate_string(product, 20):<23}{ssvc_column}{vector}")
     else:
         if no_color:
-            click.echo(f"{cve_id:<18}{color_priority:<22}{ssvc_text}")
+            click.echo(f"{cve_id:<18}{color_priority:<22}{ssvc_column}")
         else:
-            click.echo(f"{cve_id:<18}{priority:<13}{ssvc_text}")
+            click.echo(f"{cve_id:<18}{priority:<13}{ssvc_column}")
     if working_file:
         percentile_csv = epss_percentile if epss_percentile is not None else ""
         working_file.write(f"{cve_id},{priority},{epss},{percentile_csv},{cvss_base_score},{cvss_version},{cvss_severity},"
