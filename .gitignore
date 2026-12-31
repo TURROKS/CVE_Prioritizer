@@ -14,7 +14,23 @@
 /misc/Tests/
 /misc/logs.txt
 cve_prioritizer_logs.txt
+# Keys and secrets
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+.netrc
+.npmrc
+.pypirc
+secrets.*
+credentials.*
+api_key*.txt
+
 /test_*
 current_*
 .idea/
