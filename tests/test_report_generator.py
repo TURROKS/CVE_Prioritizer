@@ -51,6 +51,16 @@ def test_generate_report_html(tmp_path):
     assert SAMPLE_DATA["metadata"]["generation_date"] in html
 
 
+def test_generate_report_unscored_cve(tmp_path):
+    output = tmp_path / "report.html"
+    cve = {**SAMPLE_DATA["cves"][1], "priority": "Unscored", "epss": None, "cvss_base_score": None}
+    generate_report({**SAMPLE_DATA, "cves": [cve]}, output_path=str(output), format="html")
+
+    html = output.read_text(errors="replace")
+    assert "<h2>Unscored (1 CVEs)</h2>" in html
+    assert html.count("<td>N/A</td>") == 3
+
+
 def test_generate_report_handles_none_percentile(tmp_path):
     # A CVE missing from EPSS carries percentile None; the template must
     # render it as N/A instead of raising.

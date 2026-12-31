@@ -221,6 +221,78 @@ def test_worker_writes_csv_row(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# CVEs without a CVSS v2/v3 score
+# ---------------------------------------------------------------------------
+
+_V4_ONLY = {"cvssMetricV40": [{"cvssData": {"baseScore": 9.3, "baseSeverity": "CRITICAL",
+                                            "vectorString": "CVSS:4.0/AV:N/AC:L"}}]}
+
+
+def _check(monkeypatch, check, **cve):
+    cve = {"id": "CVE-2021-44228", "vulnStatus": "Received", **cve}
+    if check is nist_check:
+        _stub_requests_get(monkeypatch, {"totalResults": 1, "vulnerabilities": [{"cve": cve}]})
+        return nist_check("CVE-2021-44228", None, 3)
+    _stub_requests_get(monkeypatch, {"_meta": {"total_documents": 1}, "data": [cve]})
+    return vulncheck_check("CVE-2021-44228", "test-key", False, 3)
+
+
+@pytest.mark.parametrize("check", [nist_check, vulncheck_check])
+def test_v4_score_is_used_when_there_is_no_other(monkeypatch, check):
+    result = _check(monkeypatch, check, metrics=_V4_ONLY)
+    assert (result["cvss_baseScore"], result["cvss_version"]) == (9.3, "CVSS V40")
+
+
+@pytest.mark.parametrize("check", [nist_check, vulncheck_check])
+def test_v3_comes_before_v4_and_v4_before_v2(monkeypatch, check):
+    v2 = {"cvssMetricV2": [{"cvssData": {"baseScore": 5.0}}]}
+    v3 = {"cvssMetricV31": [{"cvssData": {"baseScore": 7.5}}]}
+    assert _check(monkeypatch, check, metrics={**v2, **_V4_ONLY})["cvss_baseScore"] == 9.3
+    assert _check(monkeypatch, check, metrics={**v2, **_V4_ONLY, **v3})["cvss_baseScore"] == 7.5
+
+
+@pytest.mark.parametrize("check", [nist_check, vulncheck_check])
+@pytest.mark.parametrize("status", ["Received", "Awaiting Analysis"])
+def test_known_exploited_cve_without_a_score_keeps_its_kev_data(monkeypatch, check, status):
+    result = _check(monkeypatch, check, metrics={}, vulnStatus=status, cisaExploitAdd="2021-12-10")
+    assert result["cvss_baseScore"] is None
+    assert result["cisa_kev"]
+    assert result["ransomware"] == "KNOWN"
+
+
+def test_cvelist_record_without_a_score_is_not_zero(monkeypatch):
+    response = _FakeResponse({"containers": {"cna": {}}})
+    response.status_code = 200
+    monkeypatch.setattr(helpers.requests, "get", lambda url: response)
+    assert helpers.cvelist_check("CVE-2026-23038")["cvss_baseScore"] is None
+
+
+@pytest.mark.parametrize("cvss,epss,row", [(None, 0.01, ["0.01", ""]), (9.8, None, ["", "9.8"]), (None, None, ["", ""])])
+def test_worker_reports_a_cve_without_a_score(monkeypatch, cvss, epss, row):
+    output = io.StringIO()
+    results = _run_worker(monkeypatch, _nist_result(cvss_baseScore=cvss),
+                          {"epss": epss, "percentile": None}, save_output=output)
+    assert results[0]["priority"] == "Unscored"
+    written = output.getvalue().split(",")
+    assert written[1] == "Unscored"
+    assert [written[2], written[4]] == row
+
+
+def test_worker_known_exploited_comes_before_a_missing_score(monkeypatch):
+    results = _run_worker(monkeypatch, _nist_result(cvss_baseScore=None, cisa_kev="2021-12-10"),
+                          {"epss": None, "percentile": None})
+    assert results[0]["priority"] == "P1+"
+
+
+@pytest.mark.parametrize("color", [True, False])
+@pytest.mark.parametrize("priority", ["Unscored", "Priority 1+"])
+def test_verbose_row_without_scores(capsys, color, priority):
+    helpers.print_and_write(None, "CVE-2026-23038", priority, None, None, None, "", "", "", "", "", "CISA", True,
+                            "cpe:2.3:::::::::::", "", color)
+    assert capsys.readouterr().out.count("N/A") == 3
+
+
+# ---------------------------------------------------------------------------
 # CISA KEV catalog cache
 # ---------------------------------------------------------------------------
 
