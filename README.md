@@ -27,6 +27,7 @@ enabling you to better prioritize patching.
    - Select Your CVE Data Source
    - Choose Input Method
    - Tailor the Output
+   - SSVC Decisions
 6. [Examples](#examples)
 7. [Contributing](#contributing)
 8. [License](#license)
@@ -141,6 +142,26 @@ To use CVE_Prioritizer effectively, follow these steps:
    - Define custom thresholds with `--cvss` and/or `--epss` to align the results with your organization's
    risk appetite.
    - Define the number of concurrent threads with `-t` or `--threads` (default: 100).
+   - Show CISA's [SSVC decision](#ssvc-decisions) with `--ssvc low`, `--ssvc medium` or `--ssvc high`.
+
+### SSVC Decisions
+
+[SSVC](https://www.cisa.gov/stakeholder-specific-vulnerability-categorization-ssvc) is CISA's way to decide how fast to
+act. CISA rates most new CVEs on exploitation, automation and technical impact. You add the mission and well-being impact:
+how much it would hurt your organization or the public if the affected systems failed (`low`, `medium` or `high`).
+
+```
+python3 cve_prioritizer.py -c CVE-2024-3400 --ssvc high
+```
+
+| **Decision** | **What to do**                                      |
+|--------------|-----------------------------------------------------|
+| Act          | Fix as soon as possible, and involve leadership     |
+| Attend       | Fix sooner than your normal schedule                |
+| Track*       | Fix on your normal schedule, but watch for changes  |
+| Track        | Fix on your normal schedule                         |
+
+The priority stays the same. CVEs that CISA has not rated, which is common before 2024, show `N/A`.
 
 ### Examples
 

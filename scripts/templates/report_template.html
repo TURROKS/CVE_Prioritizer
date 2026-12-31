@@ -127,6 +127,9 @@
                 <th>EPSS Percentile</th>
                 <th>KEV</th>
                 <th>KEV Source</th>
+                {%- if metadata.ssvc_mission_impact %}
+                <th>SSVC</th>
+                {%- endif %}
                 <th>Vendor</th>
                 <th>Product</th>
                 <th>CPE</th>
@@ -143,6 +146,9 @@
                     {{ '✅' if cve.kev == 'TRUE' else '—' }}
                 </td>
                 <td>{{ cve.kev_source }}</td>
+                {%- if metadata.ssvc_mission_impact %}
+                <td>{{ cve.ssvc.decision if cve.ssvc else 'N/A' }}</td>
+                {%- endif %}
                 <td>{{ cve.vendor or '' }}</td>
                 <td>{{ cve.product or '' }}</td>
                 <td>{{ cve.cpe }}</td>
