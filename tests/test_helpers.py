@@ -244,9 +244,11 @@ def test_v4_score_is_used_when_there_is_no_other(monkeypatch, check):
 
 
 @pytest.mark.parametrize("check", [nist_check, vulncheck_check])
-def test_older_scores_still_come_before_v4(monkeypatch, check):
+def test_v3_comes_before_v4_and_v4_before_v2(monkeypatch, check):
     v2 = {"cvssMetricV2": [{"cvssData": {"baseScore": 5.0}}]}
-    assert _check(monkeypatch, check, metrics={**_V4_ONLY, **v2})["cvss_baseScore"] == 5.0
+    v3 = {"cvssMetricV31": [{"cvssData": {"baseScore": 7.5}}]}
+    assert _check(monkeypatch, check, metrics={**v2, **_V4_ONLY})["cvss_baseScore"] == 9.3
+    assert _check(monkeypatch, check, metrics={**v2, **_V4_ONLY, **v3})["cvss_baseScore"] == 7.5
 
 
 @pytest.mark.parametrize("check", [nist_check, vulncheck_check])

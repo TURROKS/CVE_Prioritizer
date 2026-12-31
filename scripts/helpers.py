@@ -162,7 +162,7 @@ def nist_check(cve_id, api_key, cvss_version):
 
                 cpe = unique_cve.get("cve").get("configurations", [{}])[0].get("nodes", [{}])[0].get("cpeMatch", [{}])[0].get("criteria", 'cpe:2.3:::::::::::')
 
-                versions = ["cvssMetricV31", "cvssMetricV30", "cvssMetricV2", "cvssMetricV40"]
+                versions = ["cvssMetricV31", "cvssMetricV30", "cvssMetricV40", "cvssMetricV2"]
 
                 if cvss_version == 4:
                     versions = ["cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2"]
@@ -287,7 +287,7 @@ def vulncheck_check(cve_id, api_key, kev_check, cvss_version):
 
                 cpe = unique_cve.get("configurations", [{}])[0].get("nodes", [{}])[0].get("cpeMatch", [{}])[0].get("criteria", 'cpe:2.3:::::::::::')
 
-                versions = ["cvssMetricV31", "cvssMetricV30", "cvssMetricV2", "cvssMetricV40"]
+                versions = ["cvssMetricV31", "cvssMetricV30", "cvssMetricV40", "cvssMetricV2"]
 
                 if cvss_version == 4:
                     versions = ["cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2"]
