@@ -95,6 +95,7 @@ This approach categorizes vulnerabilities into five priority levels, allowing yo
 | Priority 2   | CVEs in the Lower Right Quadrant |
 | Priority 3   | CVEs in the Upper Left Quadrant  |
 | Priority 4   | CVEs in the Lower Left Quadrant  |
+| Unscored     | CVSS or EPSS score missing       |
 
 
 Below is a modified version of FIRST's recommendation after applying our own approach.

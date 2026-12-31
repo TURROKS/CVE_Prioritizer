@@ -16,6 +16,7 @@ import click
 from dotenv import load_dotenv
 from termcolor import colored
 from scripts.constants import EPSS_URL, NIST_BASE_URL, VULNCHECK_BASE_URL, VULNCHECK_KEV_BASE_URL, CISA_KEV_URL, CVELIST_RAW_BASE
+from scripts.scoring import priority_for
 import xml.etree.ElementTree as ET
 
 load_dotenv()
@@ -161,7 +162,7 @@ def nist_check(cve_id, api_key, cvss_version):
 
                 cpe = unique_cve.get("cve").get("configurations", [{}])[0].get("nodes", [{}])[0].get("cpeMatch", [{}])[0].get("criteria", 'cpe:2.3:::::::::::')
 
-                versions = ["cvssMetricV31", "cvssMetricV30", "cvssMetricV2"]
+                versions = ["cvssMetricV31", "cvssMetricV30", "cvssMetricV2", "cvssMetricV40"]
 
                 if cvss_version == 4:
                     versions = ["cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2"]
@@ -188,16 +189,17 @@ def nist_check(cve_id, api_key, cvss_version):
                 if unique_cve.get("cve").get("vulnStatus") == "Awaiting Analysis":
                     click.echo(f"{cve_id:<18}Awaiting NVD Analysis")
                     logger.info(f"{cve_id} - Awaiting NVD Analysis")
-                    return {
-                        "cvss_version": "",
-                        "cvss_baseScore": "",
-                        "cvss_severity": "",
-                        "cisa_kev": "",
-                        "exploit_maturity_attacked": "",
-                        "ransomware": "",
-                        "cpe": "",
-                        "vector": ""
-                    }
+
+                return {
+                    "cvss_version": "",
+                    "cvss_baseScore": None,
+                    "cvss_severity": "",
+                    "cisa_kev": cisa_kev,
+                    "exploit_maturity_attacked": False,
+                    "ransomware": ransomware,
+                    "cpe": cpe,
+                    "vector": ""
+                }
         else:
             click.echo(f"{cve_id:<18}Not Found in NIST NVD.")
             logger.warning(f"{cve_id} - Not Found in NIST NVD.")
@@ -285,7 +287,7 @@ def vulncheck_check(cve_id, api_key, kev_check, cvss_version):
 
                 cpe = unique_cve.get("configurations", [{}])[0].get("nodes", [{}])[0].get("cpeMatch", [{}])[0].get("criteria", 'cpe:2.3:::::::::::')
 
-                versions = ["cvssMetricV31", "cvssMetricV30", "cvssMetricV2"]
+                versions = ["cvssMetricV31", "cvssMetricV30", "cvssMetricV2", "cvssMetricV40"]
 
                 if cvss_version == 4:
                     versions = ["cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2"]
@@ -312,16 +314,17 @@ def vulncheck_check(cve_id, api_key, kev_check, cvss_version):
                 if unique_cve.get("vulnStatus") == "Awaiting Analysis":
                     click.echo(f"{cve_id:<18}NIST Status: {unique_cve.get('vulnStatus')}")
                     logger.info(f"{cve_id} - NIST Status: {unique_cve.get('vulnStatus')}")
-                    return {
-                        "cvss_version": "",
-                        "cvss_baseScore": "",
-                        "cvss_severity": "",
-                        "cisa_kev": "",
-                        "exploit_maturity_attacked": "",
-                        "ransomware": "",
-                        "cpe": "",
-                        "vector": ""
-                    }
+
+                return {
+                    "cvss_version": "",
+                    "cvss_baseScore": None,
+                    "cvss_severity": "",
+                    "cisa_kev": vc_kev,
+                    "exploit_maturity_attacked": False,
+                    "ransomware": vc_used_by_ransomware,
+                    "cpe": cpe,
+                    "vector": ""
+                }
         else:
             click.echo(f"{cve_id:<18}Not Found in VulnCheck.")
             logger.warning(f"{cve_id} - Not Found in VulnCheck.")
@@ -515,7 +518,7 @@ def cvelist_check(cve_id, local_base_path=None):
         # No explicit exploit maturity in JSON; return False; ransomware unknown
         return {
             "cvss_version": cvss_version,
-            "cvss_baseScore": cvss_score if cvss_score != "" else 0,
+            "cvss_baseScore": cvss_score if cvss_score != "" else None,
             "cvss_severity": cvss_severity,
             "cisa_kev": cisa_kev,
             "exploit_maturity_attacked": False,
@@ -591,15 +594,17 @@ def print_and_write(working_file, cve_id, priority, epss, epss_percentile, cvss_
     # Format percentile for display (4 decimal places, handle None)
     percentile_str = f"{epss_percentile:.4f}" if epss_percentile is not None else "N/A"
     percentile_display = percentile_str[:12]  # Limit to 12 chars to match column width
+    epss_display = "N/A" if epss is None else epss
+    cvss_display = "N/A" if cvss_base_score is None else cvss_base_score
 
     if verbose:
         if no_color:
             click.echo(
-                f"{cve_id:<18}{color_priority:<22}{epss:<9}{percentile_display:<12}{cvss_base_score:<6}{cvss_version:<10}{cvss_severity:<10}"
+                f"{cve_id:<18}{color_priority:<22}{epss_display:<9}{percentile_display:<12}{cvss_display:<6}{cvss_version:<10}{cvss_severity:<10}"
                 f"{kev:<7}{ransomware:<12}{exploited:<11}{truncate_string(vendor, 15):<18}"
                 f"{truncate_string(product, 20):<23}{vector}")
         else:
-            click.echo(f"{cve_id:<18}{priority:<13}{epss:<9}{percentile_display:<12}{cvss_base_score:<6}{cvss_version:<10}{cvss_severity:<10}"
+            click.echo(f"{cve_id:<18}{priority:<13}{epss_display:<9}{percentile_display:<12}{cvss_display:<6}{cvss_version:<10}{cvss_severity:<10}"
                        f"{kev:<7}{ransomware:<12}{exploited:<11}{truncate_string(vendor, 15):<18}"
                        f"{truncate_string(product, 20):<23}{vector}")
     else:
@@ -609,7 +614,9 @@ def print_and_write(working_file, cve_id, priority, epss, epss_percentile, cvss_
             click.echo(f"{cve_id:<18}{priority:<13}")
     if working_file:
         percentile_csv = epss_percentile if epss_percentile is not None else ""
-        working_file.write(f"{cve_id},{priority},{epss},{percentile_csv},{cvss_base_score},{cvss_version},{cvss_severity},"
+        epss_csv = epss if epss is not None else ""
+        cvss_csv = cvss_base_score if cvss_base_score is not None else ""
+        working_file.write(f"{cve_id},{priority},{epss_csv},{percentile_csv},{cvss_csv},{cvss_version},{cvss_severity},"
                            f"{kev},{ransomware},{exploited},{source},{cpe},{vendor},{product},{vector}\n")
 
 
@@ -645,56 +652,32 @@ def worker(cve_id, cvss_score, epss_score, verbose_print, sem, colored_output, c
             exploit_maturity_attacked = cve_result.get('exploit_maturity_attacked')
         epss_result = epss_check(cve_id)
 
+        # "" means the lookup failed and has printed why, None that the CVE has no score
+        if cve_result.get('cvss_baseScore') == "":
+            return
+
         try:
+            priority = priority_for(exploited, exploit_maturity_attacked, cve_result.get('cvss_baseScore'),
+                                    epss_result.get('epss'), cvss_score, epss_score)
+
+            kev = ransomware = attacked = ''
             if exploited:
+                kev = 'TRUE'
                 ransomware = cve_result.get('ransomware')
-                print_and_write(save_output, cve_id, 'Priority 1+', epss_result.get('epss'), epss_result.get('percentile'),
-                                cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                cve_result.get('cvss_severity'), 'TRUE', ransomware, exploit_maturity_attacked,
-                                kev_source, verbose_print, cve_result.get('cpe'), cve_result.get('vector'), colored_output)
+                attacked = exploit_maturity_attacked
             elif exploit_maturity_attacked:
+                kev = 'FALSE'
                 ransomware = cve_result.get('ransomware')
-                print_and_write(save_output, cve_id, 'Priority 1+', epss_result.get('epss'), epss_result.get('percentile'),
-                                cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                cve_result.get('cvss_severity'), 'FALSE', ransomware, 'TRUE', kev_source,
-                                verbose_print, cve_result.get('cpe'), cve_result.get('vector'), colored_output)
-            elif cve_result.get("cvss_baseScore") >= cvss_score:
-                if epss_result.get("epss") >= epss_score:
-                    print_and_write(save_output, cve_id, 'Priority 1', epss_result.get('epss'), epss_result.get('percentile'),
-                                    cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                    cve_result.get('cvss_severity'), '', '', '', kev_source, verbose_print,
-                                    cve_result.get('cpe'), cve_result.get('vector'), colored_output)
-                else:
-                    print_and_write(save_output, cve_id, 'Priority 2', epss_result.get('epss'), epss_result.get('percentile'),
-                                    cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                    cve_result.get('cvss_severity'), '', '', '', kev_source, verbose_print,
-                                    cve_result.get('cpe'), cve_result.get('vector'), colored_output)
-            else:
-                if epss_result.get("epss") >= epss_score:
-                    print_and_write(save_output, cve_id, 'Priority 3', epss_result.get('epss'), epss_result.get('percentile'),
-                                    cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                    cve_result.get('cvss_severity'), '', '', '', kev_source, verbose_print,
-                                    cve_result.get('cpe'), cve_result.get('vector'), colored_output)
-                else:
-                    print_and_write(save_output, cve_id, 'Priority 4', epss_result.get('epss'), epss_result.get('percentile'),
-                                    cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                    cve_result.get('cvss_severity'), '', '', '', kev_source, verbose_print,
-                                    cve_result.get('cpe'), cve_result.get('vector'), colored_output)
+                attacked = 'TRUE'
+
+            label = priority if priority == 'Unscored' else f'Priority {priority[1:]}'
+            print_and_write(save_output, cve_id, label, epss_result.get('epss'),
+                            epss_result.get('percentile'), cve_result.get('cvss_baseScore'),
+                            cve_result.get('cvss_version'), cve_result.get('cvss_severity'), kev, ransomware,
+                            attacked, kev_source, verbose_print, cve_result.get('cpe'),
+                            cve_result.get('vector'), colored_output)
+
             if results is not None:
-
-                # Calculate priority based on the results
-                if exploited or exploit_maturity_attacked:
-                    priority = 'P1+'
-                elif cve_result.get("cvss_baseScore") >= cvss_score and epss_result.get("epss") >= epss_score:
-                    priority = 'P1'
-                elif cve_result.get("cvss_baseScore") >= cvss_score and epss_result.get("epss") < epss_score:
-                    priority = 'P2'
-                elif cve_result.get("cvss_baseScore") < cvss_score and epss_result.get("epss") >= epss_score:
-                    priority = 'P3'
-                else:
-                    priority = 'P4'
-
-
                 results.append({
                     'cve_id': cve_id,
                     'priority': priority,
