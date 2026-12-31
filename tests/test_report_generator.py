@@ -45,7 +45,7 @@ def test_generate_report_html(tmp_path):
     generate_report(SAMPLE_DATA, output_path=str(output), format="html")
 
     assert output.exists()
-    html = output.read_text()
+    html = output.read_text(encoding="utf-8")
     assert "CVE-2021-44228" in html
     assert "CVE-2020-29127" in html
     assert SAMPLE_DATA["metadata"]["generation_date"] in html
@@ -56,4 +56,4 @@ def test_generate_report_handles_none_percentile(tmp_path):
     # render it as N/A instead of raising.
     output = tmp_path / "report.html"
     generate_report(SAMPLE_DATA, output_path=str(output), format="html")
-    assert "N/A" in output.read_text()
+    assert "N/A" in output.read_text(encoding="utf-8")
