@@ -125,7 +125,8 @@ To use CVE_Prioritizer effectively, follow these steps:
 1. Request your API keys to avoid public rate limits:
    - **NIST NVD:** Request [here](https://nvd.nist.gov/developers/request-an-api-key)
    - **VULNCHECK (Fast):** Register [here](https://vulncheck.com/register).
-   - **Save APIs:** Use the `-sa` or `--set-api` option to save your API Keys in your `.env` file.
+   - **Save APIs:** Use the `-sa` or `--set-api` option to save your API Keys in your `.env` file. Or copy `.env.example`
+   to `.env` and add them there. Git ignores `.env`, so your keys stay on your computer.
 2. Select your CVE Data source:
    - **NIST NVD:** Default.
    - **[NVD++](https://vulncheck.com/nvd2):** Use `-vc` or `--vulncheck`.
