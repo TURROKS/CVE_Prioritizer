@@ -1,1 +1,3 @@
 recursive-include scripts/templates *.html
+recursive-exclude cve_prioritizer test_*.py
+recursive-exclude scripts test_*.py

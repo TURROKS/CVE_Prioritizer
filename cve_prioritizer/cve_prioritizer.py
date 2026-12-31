@@ -18,7 +18,7 @@ import click
 from dotenv import load_dotenv
 from datetime import datetime, timezone
 
-from scripts.constants import LOGO, SIMPLE_HEADER, VERBOSE_HEADER
+from scripts.constants import LOGO, SIMPLE_HEADER, SIMPLE_HEADER_SSVC, VERBOSE_HEADER, VERBOSE_HEADER_SSVC
 from scripts.helpers import epss_batch_prefetch, parse_report, update_env_file, worker
 
 load_dotenv()
@@ -48,15 +48,20 @@ Throttle_msg = ''
 @click.option('--openvas', is_flag=True, help='Parse OpenVAS file')
 @click.option('--report', type=click.Choice(['html', 'pdf']), help='Generate a report in HTML or PDF format')
 @click.option('--cvss-version', type=int, default=3, help='Preferred CVSS version (3 or 4)')
+@click.option('--ssvc', type=click.Choice(['low', 'medium', 'high']), is_flag=False, flag_value='medium',
+              help="Show CISA's SSVC decision, for this mission and well-being impact (medium if you give none)")
 def main(api, cve, epss, file, cvss, output, threads, verbose, list, no_color, set_api, vulncheck, vulncheck_kev,
-         json_file, nessus, openvas, report, cvss_version, cvelistv5, cvelist_path):
+         json_file, nessus, openvas, report, cvss_version, cvelistv5, cvelist_path, ssvc):
 
     # Global Arguments
     color_enabled = not no_color
     throttle_msg = ''
 
     # standard args
-    header = VERBOSE_HEADER if verbose else SIMPLE_HEADER
+    if ssvc:
+        header = VERBOSE_HEADER_SSVC if verbose else SIMPLE_HEADER_SSVC
+    else:
+        header = VERBOSE_HEADER if verbose else SIMPLE_HEADER
     epss_threshold = epss
     cvss_threshold = cvss
     sem = Semaphore(threads)
@@ -78,7 +83,7 @@ def main(api, cve, epss, file, cvss, output, threads, verbose, list, no_color, s
 
         click.echo(f"API key for {service} updated successfully.")
     if verbose:
-        header = VERBOSE_HEADER
+        header = VERBOSE_HEADER_SSVC if ssvc else VERBOSE_HEADER
 
     if cve:
         cve_list.append(cve)
@@ -108,8 +113,9 @@ def main(api, cve, epss, file, cvss, output, threads, verbose, list, no_color, s
         click.echo(faded_text + header)
 
     if output:
+        ssvc_columns = ",ssvc,ssvc_exploitation,ssvc_automatable,ssvc_technical_impact" if ssvc else ""
         output.write("cve_id,priority,epss,epss_percentile,cvss,cvss_version,cvss_severity,kev,ransomware,exploited,kev_source,cpe,vendor,"
-                     "product,vector" + "\n")
+                     "product,vector" + ssvc_columns + "\n")
 
     results = []
 
@@ -133,7 +139,7 @@ def main(api, cve, epss, file, cvss, output, threads, verbose, list, no_color, s
             sem.acquire()
             t = threading.Thread(target=worker, args=(cve.upper().strip(), cvss_threshold, epss_threshold, verbose,
                                                       sem, color_enabled, cvss_version, output, api, vulncheck,
-                                                      vulncheck_kev, results, cvelistv5, cvelist_path))
+                                                      vulncheck_kev, results, cvelistv5, cvelist_path, ssvc))
             threads.append(t)
             t.start()
             time.sleep(throttle)
@@ -149,6 +155,8 @@ def main(api, cve, epss, file, cvss, output, threads, verbose, list, no_color, s
             'cvss_threshold': cvss_threshold,
             'epss_threshold': epss_threshold,
         }
+        if ssvc:
+            metadata['ssvc_mission_impact'] = ssvc
         output_data = {
             'metadata': metadata,
             'cves': results,
@@ -166,6 +174,8 @@ def main(api, cve, epss, file, cvss, output, threads, verbose, list, no_color, s
             'cvss_threshold': cvss_threshold,
             'epss_threshold': epss_threshold,
         }
+        if ssvc:
+            metadata['ssvc_mission_impact'] = ssvc
         output_data = {
             'metadata': metadata,
             'cves': results,
