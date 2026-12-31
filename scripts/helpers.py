@@ -16,6 +16,7 @@ import click
 from dotenv import load_dotenv
 from termcolor import colored
 from scripts.constants import EPSS_URL, NIST_BASE_URL, VULNCHECK_BASE_URL, VULNCHECK_KEV_BASE_URL, CISA_KEV_URL, CVELIST_RAW_BASE
+from scripts.scoring import priority_for
 import xml.etree.ElementTree as ET
 
 load_dotenv()
@@ -646,55 +647,26 @@ def worker(cve_id, cvss_score, epss_score, verbose_print, sem, colored_output, c
         epss_result = epss_check(cve_id)
 
         try:
+            priority = priority_for(exploited, exploit_maturity_attacked, cve_result.get('cvss_baseScore'),
+                                    epss_result.get('epss'), cvss_score, epss_score)
+
+            kev = ransomware = attacked = ''
             if exploited:
+                kev = 'TRUE'
                 ransomware = cve_result.get('ransomware')
-                print_and_write(save_output, cve_id, 'Priority 1+', epss_result.get('epss'), epss_result.get('percentile'),
-                                cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                cve_result.get('cvss_severity'), 'TRUE', ransomware, exploit_maturity_attacked,
-                                kev_source, verbose_print, cve_result.get('cpe'), cve_result.get('vector'), colored_output)
+                attacked = exploit_maturity_attacked
             elif exploit_maturity_attacked:
+                kev = 'FALSE'
                 ransomware = cve_result.get('ransomware')
-                print_and_write(save_output, cve_id, 'Priority 1+', epss_result.get('epss'), epss_result.get('percentile'),
-                                cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                cve_result.get('cvss_severity'), 'FALSE', ransomware, 'TRUE', kev_source,
-                                verbose_print, cve_result.get('cpe'), cve_result.get('vector'), colored_output)
-            elif cve_result.get("cvss_baseScore") >= cvss_score:
-                if epss_result.get("epss") >= epss_score:
-                    print_and_write(save_output, cve_id, 'Priority 1', epss_result.get('epss'), epss_result.get('percentile'),
-                                    cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                    cve_result.get('cvss_severity'), '', '', '', kev_source, verbose_print,
-                                    cve_result.get('cpe'), cve_result.get('vector'), colored_output)
-                else:
-                    print_and_write(save_output, cve_id, 'Priority 2', epss_result.get('epss'), epss_result.get('percentile'),
-                                    cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                    cve_result.get('cvss_severity'), '', '', '', kev_source, verbose_print,
-                                    cve_result.get('cpe'), cve_result.get('vector'), colored_output)
-            else:
-                if epss_result.get("epss") >= epss_score:
-                    print_and_write(save_output, cve_id, 'Priority 3', epss_result.get('epss'), epss_result.get('percentile'),
-                                    cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                    cve_result.get('cvss_severity'), '', '', '', kev_source, verbose_print,
-                                    cve_result.get('cpe'), cve_result.get('vector'), colored_output)
-                else:
-                    print_and_write(save_output, cve_id, 'Priority 4', epss_result.get('epss'), epss_result.get('percentile'),
-                                    cve_result.get('cvss_baseScore'), cve_result.get('cvss_version'),
-                                    cve_result.get('cvss_severity'), '', '', '', kev_source, verbose_print,
-                                    cve_result.get('cpe'), cve_result.get('vector'), colored_output)
+                attacked = 'TRUE'
+
+            print_and_write(save_output, cve_id, f'Priority {priority[1:]}', epss_result.get('epss'),
+                            epss_result.get('percentile'), cve_result.get('cvss_baseScore'),
+                            cve_result.get('cvss_version'), cve_result.get('cvss_severity'), kev, ransomware,
+                            attacked, kev_source, verbose_print, cve_result.get('cpe'),
+                            cve_result.get('vector'), colored_output)
+
             if results is not None:
-
-                # Calculate priority based on the results
-                if exploited or exploit_maturity_attacked:
-                    priority = 'P1+'
-                elif cve_result.get("cvss_baseScore") >= cvss_score and epss_result.get("epss") >= epss_score:
-                    priority = 'P1'
-                elif cve_result.get("cvss_baseScore") >= cvss_score and epss_result.get("epss") < epss_score:
-                    priority = 'P2'
-                elif cve_result.get("cvss_baseScore") < cvss_score and epss_result.get("epss") >= epss_score:
-                    priority = 'P3'
-                else:
-                    priority = 'P4'
-
-
                 results.append({
                     'cve_id': cve_id,
                     'priority': priority,
